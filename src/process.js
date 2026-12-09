@@ -24,14 +24,18 @@ const part = d => {
   const im = img.getSize().width > MAXW ? img.resize({ width: MAXW, quality: 'best' }) : img;
   return { inlineData: { mimeType: 'image/jpeg', data: im.toJPEG(93).toString('base64') } };
 };
-const dead = new Map(); let cur = 0; // ключи, у которых закончился лимит, временно пропускаются
+const dead = new Map(); let cur = 0, good = ''; // ключи, у которых закончился лимит, временно пропускаются
 async function call(parts, cfg, schema) {
   const keys = cfg.keys; let lastErr;
   for (let step = 0; step < keys.length; step++) {
     const idx = (cur + step) % keys.length, key = keys[idx];
     if ((dead.get(key) || 0) > Date.now()) continue;
-    try { const t = await callKey(parts, cfg.model, key, schema); cur = idx; return t; }
-    catch (e) { lastErr = e; if (e.rotate) { dead.set(key, Date.now() + e.rotate); continue; } throw e; }
+    try {
+      for (const m of [good || cfg.model, 'gemini-flash-lite-latest', 'gemini-flash-latest']) { // если модель недоступна — запасные
+        try { const t = await callKey(parts, m, key, schema); cur = idx; good = m; return t; } catch (e) { if (!e.noModel) throw e; lastErr = e; }
+      }
+      throw lastErr;
+    } catch (e) { lastErr = e; if (e.rotate) { dead.set(key, Date.now() + e.rotate); continue; } throw e; }
   }
   throw lastErr || new Error('Все ключи временно исчерпаны (лимит Gemini). Попробуйте через минуту или завтра');
 }
@@ -50,6 +54,7 @@ async function callKey(parts, model, key, schema) {
         throw new Error('Пустой ответ модели' + (json.candidates[0].finishReason ? ' (' + json.candidates[0].finishReason + ')' : ''));
       }
       const msg = (json.error && json.error.message) || (json.promptFeedback && json.promptFeedback.blockReason) || ('HTTP ' + res.status);
+      if (res.status === 404) throw Object.assign(new Error('Модель недоступна: ' + msg), { noModel: true });
       if (res.status === 429) throw Object.assign(new Error('Лимит ключа исчерпан: ' + msg), { rotate: 60000 });
       if ([400, 401, 403].includes(res.status) && /api key|permission|expired|invalid|denied/i.test(msg)) throw Object.assign(new Error('Ключ не подходит: ' + msg), { rotate: 3600000 });
       if (res.status === 400 && schema) return callKey(parts, model, key, false);

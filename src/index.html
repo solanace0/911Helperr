@@ -34,13 +34,10 @@
  <p class="hint">СамоОтчет: распознаёт таблицу 1С по скриншотам и собирает отчёт. На главной вместо одного поля появляются кнопка «Сделать скриншот» и поле для перетаскивания. При снимке 911Helper сам скрывается, чтобы не попасть в кадр.</p>
  <label>Автоснимок<input type="checkbox" id="auto"></label></div>
  <div class="card"><h3>Скриншот</h3>
- <label>Интервал автоснимка, сек<input type="number" id="interval" min="5" max="3600"></label>
+ <label>Интервал автоснимка, сек<select id="interval"><option value="10">10 сек</option><option value="15">15 сек</option><option value="30">30 сек</option><option value="60">1 мин</option><option value="120">2 мин</option><option value="300">5 мин</option><option value="600">10 мин</option></select></label>
  <label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
  </div>
- <div class="card sr"><h3>Распознавание (Gemini)</h3>
- <label>Ключ API<input type="password" id="apikey" placeholder="необязательно (можно несколько через запятую)"></label>
- <label>Модель<input type="text" id="model"></label></div>
- <div class="card sr"><h3>Группы отчёта (по порядку строк)</h3><textarea id="groups" rows="9"></textarea></div>
+ <div class="card sr"><h3>Группы отчёта (порядок строк)</h3><div id="groups" class="glist"></div></div>
  <div class="card"><h3>Система</h3><button class="big" id="sc">Добавить на рабочий стол</button></div></section>
 <section id="diag" class="page"><div class="card"><h3>Диагностика</h3><pre id="dg"></pre></div></section>
 </main>

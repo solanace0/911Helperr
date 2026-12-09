@@ -79,3 +79,4 @@ body:not(.sr-on) .sr{display:none!important}
 .hint{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.5}
 
 .warn{color:#e9a23b;margin-top:6px}.okk{color:#3fbf7f;margin-top:6px}#rawd{margin-top:10px;font-size:13px;color:var(--mut)}#rawd summary{cursor:pointer}#raw{margin-top:6px;width:100%}
+body{-webkit-user-select:none;user-select:none;cursor:default}img{-webkit-user-drag:none;user-drag:none}select,button,.drop,.snap{cursor:pointer}#tbl,#raw,#dg{-webkit-user-select:text;user-select:text}.glist{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;font-size:14px;color:var(--mut)}

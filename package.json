@@ -1,6 +1,6 @@
 {
  "name": "911helper",
- "version": "2.7.0",
+ "version": "2.7.1",
  "description": "911Helper",
  "main": "src/main.js",
  "scripts": {

@@ -68,12 +68,10 @@ async function save(c) { cfg = await api.setCfg(c); apply(); }
   $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); $('#srcSel').parentElement.addEventListener('mouseenter', () => loadWins());
   $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); };
   api.diag().then(d => $('#ver').textContent = 'v' + d.version);
-  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#selfrep').checked = cfg.selfReport; $('#format').value = cfg.format; $('#apikey').value = cfg.apiKey || ''; $('#model').value = cfg.model; $('#groups').value = (cfg.groups || []).join('\n');
+  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; { const iv = $('#interval'); if (![...iv.options].some(o => +o.value === +cfg.interval)) iv.add(new Option(cfg.interval + ' сек', cfg.interval)); iv.value = cfg.interval; } $('#selfrep').checked = cfg.selfReport; $('#format').value = cfg.format; $('#groups').innerHTML = (cfg.groups || []).map((g, i) => `<div>${i + 1}. ${esc(g)}</div>`).join('');
   $('#theme').onchange = e => save({ theme: e.target.value }); $('#auto').onchange = e => save({ auto: e.target.checked });
   $('#interval').onchange = e => save({ interval: Math.min(3600, Math.max(5, +e.target.value || 30)) }); $('#selfrep').onchange = e => save({ selfReport: e.target.checked });
   $('#format').onchange = e => save({ format: e.target.value });
-  $('#apikey').onchange = e => save({ apiKey: e.target.value.trim() }); $('#model').onchange = e => save({ model: e.target.value.trim() || 'gemini-3.5-flash-lite' });
-  $('#groups').onchange = e => save({ groups: e.target.value.split('\n').map(t => t.trim()).filter(Boolean) });
   const add = async () => { const ok = await api.shortcut(); log(ok ? 'ярлык добавлен на рабочий стол' : 'не удалось создать ярлык'); return ok; };
   $('#sc').onclick = add;
   if (!cfg.asked) { $('#ask').hidden = false;

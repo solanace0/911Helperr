@@ -7,7 +7,7 @@ const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: '
 const cfg = () => { try { return { ...def, ...JSON.parse(fs.readFileSync(U('config.json'))) }; } catch { return { ...def }; } };
 let BUILTIN = []; try { const j = require('./key.json'); BUILTIN = [].concat(j.keys || j.k || []); } catch {}
 const splitKeys = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
-const eff = () => { const c = cfg(); return { ...c, keys: [...new Set([...splitKeys(c.apiKey), ...BUILTIN.flatMap(splitKeys)])] }; };
+const eff = () => { const c = cfg(); return { ...c, keys: [...new Set(BUILTIN.flatMap(splitKeys))] }; };
 const dir = n => { const p = U(n); fs.mkdirSync(p, { recursive: true }); return p; };
 let win;
 if (!app.requestSingleInstanceLock()) app.quit();
