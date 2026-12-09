@@ -11,17 +11,29 @@ function go(p) {
   if (p === 'diag') api.diag().then(d => $('#dg').textContent = JSON.stringify(d, null, 2));
 }
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go(b.dataset.p));
-async function show(dataURL) {
-  const r = await api.process(dataURL); rows = r.rows; $('#res').hidden = false; $('#prev').src = dataURL;
-  $('#tbl').innerHTML = rows.map((r, i) => `<tr style="animation-delay:${i * 50}ms">${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join(''); log('данные получены');
+async function show(d) {
+  if (busy) return toast('Подождите, идёт обработка…'); busy = true;
+  try { await show2(d); } catch (e) { log('ошибка: ' + e.message); } finally { busy = false; }
 }
-async function shot() {
+async function show2(d) {
+  const list = [].concat(d); toast('Распознаю…');
+  const r = await api.process(list); if (r.saved) return log('скриншот сохранён в историю'); if (r.error) return log('ошибка: ' + r.error);
+  rows = r.rows; $('#res').hidden = false; $('#prev').src = list[0];
+  $('#tbl').innerHTML = rows.map((x, i) => `<tr style="animation-delay:${i * 30}ms"><td>${esc(x[0])}</td><td>${x[1] === '' ? '<span class="dim">—</span>' : x[1]}</td></tr>`).join('');
+  $('#extra').innerHTML = (r.warn || []).map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('') + (r.ok ? '<div class="okk">✓ Сумма строк сошлась с «Разом»</div>' : '');
+  $('#raw').innerHTML = (r.raw || []).map(x => `<tr><td>${esc(x[0])}</td><td>${x[1]}</td></tr>`).join('');
+  log(!rows.some(x => x[1] !== '') ? 'в таблице ничего не найдено' : r.ok ? 'данные получены, сумма сошлась' : 'данные получены — проверьте предупреждения');
+}
+async function shot(auto) {
   if (busy) return; busy = true;
-  try { const r = await api.capture(cfg.windowName); if (!r.dataURL) return log('не удалось сделать снимок');
-    $('#found').textContent = r.found ? 'Окно найдено' : 'Окно не найдено — снят экран'; await show(r.dataURL); }
+  try { const r = await api.capture(cfg.windowName, auto === true); if (r.skipped) return; if (!r.dataURL) return log('не удалось сделать снимок');
+    $('#found').textContent = r.found ? 'Окно найдено' : 'Окно не найдено — снят весь экран'; busy = false; await show(r.dataURL); }
   catch (e) { log('ошибка снимка'); } finally { busy = false; }
 }
-function fileToShow(f) { if (!f || !f.type.startsWith('image/')) return toast('Нужна картинка'); const fr = new FileReader(); fr.onload = () => show(fr.result); fr.readAsDataURL(f); }
+function fileToShow(fl) {
+  const imgs = [...(fl && fl.length !== undefined ? fl : [fl])].filter(f => f && f.type.startsWith('image/')); if (!imgs.length) return toast('Нужна картинка');
+  Promise.all(imgs.map(async f => { const b = await createImageBitmap(f), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c.toDataURL('image/png'); })).then(show).catch(() => toast('Не удалось прочитать картинку'));
+}
 let wins = [];
 const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function syncSel() {
@@ -36,33 +48,39 @@ async function loadWins(manual) {
   if (manual === true || (changed && document.activeElement !== $('#srcSel'))) syncSel();
 }
 function renderCap() {
-  if (cfg.manual) {
-    $('#cap').innerHTML = '<div class="drop" id="dz"><svg class="i"><use href="#up"/></svg>Перетащите скриншот сюда<small>или нажмите, или Ctrl+V</small></div><input type="file" id="fi" accept="image/*" hidden>';
-    const dz = $('#dz'); dz.onclick = () => $('#fi').click(); $('#fi').onchange = e => fileToShow(e.target.files[0]);
-    dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
-    dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); fileToShow(e.dataTransfer.files[0]); };
-  } else { $('#cap').innerHTML = '<button class="snap" id="sb"><svg class="i"><use href="#cam"/></svg>Сделать скриншот<small>Получить и обработать данные</small></button>'; $('#sb').onclick = shot; }
-  clearInterval(timer); if (cfg.auto && !cfg.manual) timer = setInterval(shot, Math.max(5, cfg.interval) * 1000);
+  const sr = !!cfg.selfReport;
+  const btn = `<button class="snap" id="sb"><svg class="i"><use href="#cam"/></svg>Сделать скриншот<small>${sr ? 'Получить и обработать данные' : 'Сохранить снимок в историю'}</small></button>`;
+  const dz = '<div class="drop" id="dz"><svg class="i"><use href="#up"/></svg>Перетащите скриншоты сюда<small>или нажмите, или Ctrl+V</small></div><input type="file" id="fi" accept="image/*" multiple hidden>';
+  $('#cap').className = sr ? 'two' : ''; $('#cap').innerHTML = sr ? btn + dz : btn; $('#sb').onclick = () => shot();
+  if (sr) {
+    const z = $('#dz'); z.onclick = () => $('#fi').click(); $('#fi').onchange = e => fileToShow(e.target.files);
+    z.ondragover = e => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over');
+    z.ondrop = e => { e.preventDefault(); z.classList.remove('over'); fileToShow(e.dataTransfer.files); };
+  }
+  clearInterval(timer); if (cfg.auto) timer = setInterval(() => shot(true), Math.max(5, cfg.interval) * 1000);
 }
-document.addEventListener('paste', e => { if (cfg.manual) fileToShow([...e.clipboardData.files][0]); });
+document.addEventListener('paste', e => { if (cfg.selfReport) fileToShow(e.clipboardData.files); });
 document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', e => e.preventDefault());
-function apply() { document.documentElement.dataset.theme = cfg.theme; renderCap(); syncSel(); }
+function apply() { document.documentElement.dataset.theme = cfg.theme; document.body.classList.toggle('sr-on', !!cfg.selfReport); renderCap(); syncSel(); }
 async function save(c) { cfg = await api.setCfg(c); apply(); }
 (async () => {
   cfg = await api.getCfg(); apply(); go('home'); loadWins();
   $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); $('#srcSel').parentElement.addEventListener('mouseenter', () => loadWins());
   $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); };
   api.diag().then(d => $('#ver').textContent = 'v' + d.version);
-  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#manual').checked = cfg.manual; $('#format').value = cfg.format;
+  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#selfrep').checked = cfg.selfReport; $('#format').value = cfg.format; $('#apikey').value = cfg.apiKey || ''; $('#model').value = cfg.model; $('#groups').value = (cfg.groups || []).join('\n');
   $('#theme').onchange = e => save({ theme: e.target.value }); $('#auto').onchange = e => save({ auto: e.target.checked });
-  $('#interval').onchange = e => save({ interval: Math.min(3600, Math.max(5, +e.target.value || 30)) }); $('#manual').onchange = e => save({ manual: e.target.checked });
+  $('#interval').onchange = e => save({ interval: Math.min(3600, Math.max(5, +e.target.value || 30)) }); $('#selfrep').onchange = e => save({ selfReport: e.target.checked });
   $('#format').onchange = e => save({ format: e.target.value });
+  $('#apikey').onchange = e => save({ apiKey: e.target.value.trim() }); $('#model').onchange = e => save({ model: e.target.value.trim() || 'gemini-3.5-flash-lite' });
+  $('#groups').onchange = e => save({ groups: e.target.value.split('\n').map(t => t.trim()).filter(Boolean) });
   const add = async () => { const ok = await api.shortcut(); log(ok ? 'ярлык добавлен на рабочий стол' : 'не удалось создать ярлык'); return ok; };
   $('#sc').onclick = add;
   if (!cfg.asked) { $('#ask').hidden = false;
     $('#yes').onclick = async () => { $('#ask').hidden = true; save({ asked: true }); await add(); };
     $('#no').onclick = () => { $('#ask').hidden = true; save({ asked: true }); }; }
-  $('#xl').onclick = async () => { if (rows.length) { await api.exportAs('excel', rows); log('экспорт Excel готов'); } else toast('Сначала получите данные'); };
-  $('#pf').onclick = async () => { if (rows.length) { await api.exportAs('pdf', rows); log('экспорт PDF готов'); } else toast('Сначала получите данные'); };
+  $('#xl').onclick = async () => { if (rows.length) { await api.exportAs('excel', rows); log('Excel скачан в «Загрузки»'); } else toast('Сначала получите данные'); };
+  $('#pf').onclick = async () => { if (rows.length) { await api.exportAs('pdf', rows); log('таблица (PDF) скачана в «Загрузки»'); } else toast('Сначала получите данные'); };
   $('#of').onclick = () => api.openFolder();
+  $('#cp').onclick = async () => { if (!rows.length) return toast('Сначала получите данные'); await api.clip(rows.map(r => r[1] === '' ? '' : String(r[1]).replace('.', ',')).join('\n')); log('столбец скопирован — вставьте в таблицу (Ctrl+V)'); };
 })();

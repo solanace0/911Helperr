@@ -21,20 +21,26 @@
   <div class="row"><div class="box"><small>Источник данных</small><div class="selrow"><div class="selwrap"><select id="srcSel"></select></div><button id="rf" title="Обновить список">↻</button></div><em id="found">Окно ищется при снимке</em></div><span class="arr">→</span>
   <div class="box"><small>Куда переносить</small><b>911Helper</b><em>Таблица готова</em></div></div></div>
  <div id="cap"></div>
- <div class="card" id="res" hidden><h3>Результат</h3><img id="prev"><table id="tbl"></table></div>
- <div><h3 class="h">Экспорт результата</h3>
- <div class="exp"><button id="xl"><svg class="i"><use href="#file"/></svg>Скачать Excel</button><button id="pf"><svg class="i"><use href="#file"/></svg>Скачать PDF</button><button id="of"><svg class="i"><use href="#dir"/></svg>Открыть папку</button><button data-p="diag"><svg class="i"><use href="#pulse"/></svg>Диагностика</button></div></div>
+ <div class="card sr" id="res" hidden><h3>Результат</h3><img id="prev"><table id="tbl"></table><p id="extra"></p><details id="rawd"><summary>Что прочитано</summary><table id="raw"></table></details></div>
+ <div class="sr"><h3 class="h">Экспорт результата</h3>
+ <div class="exp"><button id="xl"><svg class="i"><use href="#file"/></svg>Скачать Excel</button><button id="pf"><svg class="i"><use href="#file"/></svg>Скачать таблицу (PDF)</button><button id="of"><svg class="i"><use href="#dir"/></svg>Открыть папку</button><button id="cp"><svg class="i"><use href="#file"/></svg>Копировать столбец</button></div></div>
  <div class="card last" id="lastc"><span id="last">Последнее действие: —</span></div>
 </section>
 <section id="history" class="page"><div class="card"><h3>История скриншотов</h3><div id="hl" class="list"></div></div></section>
 <section id="settings" class="page"><div class="card"><h3>Внешний вид</h3>
  <label>Тема<select id="theme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label></div>
+ <div class="card"><h3>Режимы</h3>
+ <label>СамоОтчет<input type="checkbox" id="selfrep"></label>
+ <p class="hint">СамоОтчет: распознаёт таблицу 1С по скриншотам и собирает отчёт. На главной вместо одного поля появляются кнопка «Сделать скриншот» и поле для перетаскивания. При снимке 911Helper сам скрывается, чтобы не попасть в кадр.</p>
+ <label>Автоснимок<input type="checkbox" id="auto"></label></div>
  <div class="card"><h3>Скриншот</h3>
- <label>Автоснимок<input type="checkbox" id="auto"></label>
- <label>Интервал, сек<input type="number" id="interval" min="5" max="3600"></label>
- <label>Ручное перетаскивание вместо кнопки<input type="checkbox" id="manual"></label>
+ <label>Интервал автоснимка, сек<input type="number" id="interval" min="5" max="3600"></label>
  <label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
  </div>
+ <div class="card sr"><h3>Распознавание (Gemini)</h3>
+ <label>Ключ API<input type="password" id="apikey" placeholder="вставьте ключ"></label>
+ <label>Модель<input type="text" id="model"></label></div>
+ <div class="card sr"><h3>Группы отчёта (по порядку строк)</h3><textarea id="groups" rows="9"></textarea></div>
  <div class="card"><h3>Система</h3><button class="big" id="sc">Добавить на рабочий стол</button></div></section>
 <section id="diag" class="page"><div class="card"><h3>Диагностика</h3><pre id="dg"></pre></div></section>
 </main>
