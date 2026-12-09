@@ -50,13 +50,13 @@ function apply() { document.documentElement.dataset.theme = cfg.theme; renderCap
 async function save(c) { cfg = await api.setCfg(c); apply(); }
 (async () => {
   cfg = await api.getCfg(); apply(); go('home'); loadWins();
-  $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); setInterval(() => loadWins(), 6000);
-  $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); $('#wname').value = cfg.windowName; };
+  $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); $('#srcSel').parentElement.addEventListener('mouseenter', () => loadWins());
+  $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); };
   api.diag().then(d => $('#ver').textContent = 'v' + d.version);
-  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#manual').checked = cfg.manual; $('#format').value = cfg.format; $('#wname').value = cfg.windowName;
+  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#manual').checked = cfg.manual; $('#format').value = cfg.format;
   $('#theme').onchange = e => save({ theme: e.target.value }); $('#auto').onchange = e => save({ auto: e.target.checked });
   $('#interval').onchange = e => save({ interval: Math.min(3600, Math.max(5, +e.target.value || 30)) }); $('#manual').onchange = e => save({ manual: e.target.checked });
-  $('#format').onchange = e => save({ format: e.target.value }); $('#wname').onchange = e => save({ windowName: e.target.value.trim() || 'Discord' });
+  $('#format').onchange = e => save({ format: e.target.value });
   const add = async () => { const ok = await api.shortcut(); log(ok ? 'ярлык добавлен на рабочий стол' : 'не удалось создать ярлык'); return ok; };
   $('#sc').onclick = add;
   if (!cfg.asked) { $('#ask').hidden = false;

@@ -65,3 +65,7 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:8px 10px;bo
 @keyframes shine{0%,60%{transform:translateX(0) skewX(-15deg)}100%{transform:translateX(520%) skewX(-15deg)}}
 @keyframes breathe{50%{opacity:.18}}@keyframes flash{30%{background:var(--bd)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:8px;border:2px solid transparent;background-clip:padding-box;transition:background .3s}
+::-webkit-scrollbar-thumb:hover{background:var(--acc);background-clip:padding-box;border:2px solid transparent}
