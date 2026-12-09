@@ -1,0 +1,44 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>911Helper</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></g></symbol>
+<symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></g></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="dir" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<div class="bg d"></div><div class="bg l"></div>
+<div class="tb"><div class="wc"><button data-w="min">–</button><button data-w="max">▢</button><button data-w="close">✕</button></div></div>
+<aside><div class="logo"><img src="../assets/icon.png"><b>911Helper</b></div>
+<nav id="nav"><i class="ind"></i><button data-p="home" class="on"><svg class="i"><use href="#home"/></svg>Главная</button><button data-p="history"><svg class="i"><use href="#clock"/></svg>История</button><button data-p="settings"><svg class="i"><use href="#gear"/></svg>Настройки</button><button data-p="diag"><svg class="i"><use href="#pulse"/></svg>Диагностика</button></nav>
+<div class="status"><i></i>Готов к работе<small id="ver"></small></div></aside>
+<main>
+<section id="home" class="page on">
+ <div class="card conn"><h3>Подключение приложений</h3><span class="pill">● Подключено</span>
+  <div class="row"><div class="box"><small>Источник данных</small><b id="src">Discord</b><em id="found">Окно ищется при снимке</em></div><span class="arr">→</span>
+  <div class="box"><small>Куда переносить</small><b>911Helper</b><em>Таблица готова</em></div></div></div>
+ <div id="cap"></div>
+ <div class="card" id="res" hidden><h3>Результат</h3><img id="prev"><table id="tbl"></table></div>
+ <div><h3 class="h">Экспорт результата</h3>
+ <div class="exp"><button id="xl"><svg class="i"><use href="#file"/></svg>Скачать Excel</button><button id="pf"><svg class="i"><use href="#file"/></svg>Скачать PDF</button><button id="of"><svg class="i"><use href="#dir"/></svg>Открыть папку</button><button data-p="diag"><svg class="i"><use href="#pulse"/></svg>Диагностика</button></div></div>
+ <div class="card last" id="lastc"><span id="last">Последнее действие: —</span></div>
+</section>
+<section id="history" class="page"><div class="card"><h3>История скриншотов</h3><div id="hl" class="list"></div></div></section>
+<section id="settings" class="page"><div class="card"><h3>Внешний вид</h3>
+ <label>Тема<select id="theme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label></div>
+ <div class="card"><h3>Скриншот</h3>
+ <label>Автоснимок<input type="checkbox" id="auto"></label>
+ <label>Интервал, сек<input type="number" id="interval" min="5" max="3600"></label>
+ <label>Ручное перетаскивание вместо кнопки<input type="checkbox" id="manual"></label>
+ <label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
+ <label>Название окна<input type="text" id="wname"></label></div>
+ <div class="card"><h3>Система</h3><button class="big" id="sc">Добавить на рабочий стол</button></div></section>
+<section id="diag" class="page"><div class="card"><h3>Диагностика</h3><pre id="dg"></pre></div></section>
+</main>
+<div id="toast"></div>
+<div id="ask" class="modal" hidden><div class="card"><h3>Добавить 911Helper на рабочий стол?</h3><p>Ярлык появится на рабочем столе для быстрого запуска.</p>
+<div class="btns"><button class="big" id="yes">Добавить</button><button id="no">Не сейчас</button></div></div></div>
+<script src="app.js"></script></body></html>
