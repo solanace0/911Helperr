@@ -23,9 +23,11 @@ h('cfg:get', () => cfg());
 h('cfg:set', c => { fs.writeFileSync(U('config.json'), JSON.stringify({ ...cfg(), ...c })); return cfg(); });
 h('capture', async name => {
   const src = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 1920, height: 1080 } });
-  const w = src.find(s => s.id.startsWith('window') && s.name.toLowerCase().includes(String(name).toLowerCase()));
-  const s = w || src.find(s => s.id.startsWith('screen'));
-  return { found: !!w, title: s ? s.name : '', dataURL: s ? s.thumbnail.toDataURL() : null };
+  const win = src.filter(s => s.id.startsWith('window')), q = String(name).toLowerCase();
+  const w = win.find(s => s.name === name) || win.find(s => s.name.toLowerCase().includes(q));
+  const s = (w && !w.thumbnail.isEmpty() ? w : null) || src.find(s => s.id.startsWith('screen'));
+  const ok = !!(w && s === w);
+  return { found: ok, title: s ? s.name : '', dataURL: s ? s.thumbnail.toDataURL() : null };
 });
 h('process', async dataURL => {
   const c = cfg(), img = require('electron').nativeImage.createFromDataURL(dataURL);
@@ -49,3 +51,7 @@ h('shortcut', () => {
   return ok && fs.existsSync(lnk);
 });
 h('diag', () => ({ version: app.getVersion(), electron: process.versions.electron, platform: process.platform, data: app.getPath('userData') }));
+h('windows', async () => {
+  const s = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+  return [...new Set(s.map(x => x.name.trim()).filter(n => n && n !== '911Helper'))].sort((a, b) => a.localeCompare(b));
+});

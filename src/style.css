@@ -2,8 +2,8 @@
 @font-face{font-family:C;font-weight:700;font-display:block;src:url(../assets/fonts/comfortaa-cyrillic-700-normal.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:C;font-weight:400;font-display:block;src:url(../assets/fonts/comfortaa-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
 @font-face{font-family:C;font-weight:700;font-display:block;src:url(../assets/fonts/comfortaa-latin-700-normal.woff2);unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
-:root{--acc:#8c9eff;--acc2:#6f86f5;--tx:#eef1ff;--mut:#aab3e6;--pn:rgba(20,26,72,.72);--bd:rgba(140,158,255,.22);--ez:cubic-bezier(.22,1,.36,1)}
-[data-theme=light]{--acc:#6f86f5;--acc2:#5068e0;--tx:#1c2350;--mut:#56609b;--pn:rgba(255,255,255,.74);--bd:rgba(111,134,245,.3)}
+:root{--opt:#151a4a;--acc:#8c9eff;--acc2:#6f86f5;--tx:#eef1ff;--mut:#aab3e6;--pn:rgba(20,26,72,.72);--bd:rgba(140,158,255,.22);--ez:cubic-bezier(.22,1,.36,1)}
+[data-theme=light]{--opt:#fff;--acc:#6f86f5;--acc2:#5068e0;--tx:#1c2350;--mut:#56609b;--pn:rgba(255,255,255,.74);--bd:rgba(111,134,245,.3)}
 *{box-sizing:border-box;margin:0;font-family:C,Segoe UI,system-ui,sans-serif}
 body{display:flex;height:100vh;color:var(--tx);overflow:hidden;background:#0a0e2c}
 .bg{position:fixed;inset:0;background:center/cover;z-index:-1;transition:opacity .7s var(--ez)}
@@ -18,7 +18,7 @@ nav{display:flex;flex-direction:column;gap:6px;flex:1;position:relative;--n:0;al
 .ind{position:absolute;left:0;right:0;top:0;height:50px;border-radius:14px;border:1px solid var(--acc);background:linear-gradient(135deg,var(--bd),transparent);transform:translateY(calc(var(--n)*56px));transition:transform .45s var(--ez)}
 nav button{position:relative;display:flex;align-items:center;gap:12px;height:50px;padding:0 16px;border-radius:14px;border:0;background:none;color:var(--mut);font-size:15px;cursor:pointer;transition:color .25s,transform .25s var(--ez)}
 nav button:hover{color:var(--tx);transform:translateX(4px)}nav button.on{color:var(--tx)}
-.status{padding:12px;border-radius:12px;background:var(--bd);font-size:13px;display:flex;flex-direction:column;gap:2px}.status small{color:var(--mut)}
+.status{padding:12px;border-radius:12px;background:var(--bd);font-size:13px;line-height:1.6}.status small{display:block;color:var(--mut)}
 .status i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#5df08c;margin-right:8px;animation:ping 2s infinite}
 main{flex:1;padding:44px 28px 24px;overflow:auto}
 .page{display:none;flex-direction:column;gap:18px}.page.on{display:flex}
@@ -45,7 +45,7 @@ button{font:inherit}.exp button,#no{display:flex;flex-direction:column;align-ite
 .btns{display:flex;gap:10px}.last{padding:14px 18px;color:var(--mut);font-size:14px}.last.flash{animation:flash .8s var(--ez)}
 label{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd);gap:16px}label:last-child{border:0}
 input[type=text],input[type=number],select{background:var(--bd);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;min-width:160px;outline:0;transition:border-color .25s,box-shadow .25s}
-input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--bd)}select option{color:#111}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--bd)}select option{background:var(--opt);color:var(--tx)}
 input[type=checkbox]{appearance:none;width:46px;height:26px;border-radius:13px;background:var(--bd);position:relative;cursor:pointer;transition:background .3s}
 input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .35s var(--ez)}
 input[type=checkbox]:checked{background:var(--acc2)}input[type=checkbox]:checked::after{transform:translateX(20px)}
@@ -54,6 +54,11 @@ table{width:100%;border-collapse:collapse;margin-top:12px}td{padding:8px 10px;bo
 .list div{padding:10px 4px;border-bottom:1px solid var(--bd);font-size:14px;animation:up .4s var(--ez) both}pre{white-space:pre-wrap;color:var(--mut)}
 .modal{position:fixed;inset:0;background:rgba(5,8,30,.6);display:flex;align-items:center;justify-content:center;z-index:9;animation:fade .3s}.modal[hidden]{display:none}.modal .card{width:420px;display:flex;flex-direction:column;gap:14px;animation:pop .45s var(--ez)}
 #toast{position:fixed;right:24px;bottom:24px;z-index:10;padding:12px 18px;border-radius:14px;background:var(--acc2);color:#fff;font-size:14px;opacity:0;transform:translateY(20px);transition:transform .4s var(--ez),opacity .3s;pointer-events:none}#toast.on{opacity:1;transform:none}
+.selrow{display:flex;gap:8px;align-items:center;margin:4px 0}.selrow select{flex:1;min-width:0;font-size:15px;font-weight:700;text-overflow:ellipsis}
+#rf{width:38px;height:38px;border-radius:12px;border:1px solid var(--bd);background:var(--bd);color:var(--tx);font-size:18px;cursor:pointer;transition:transform .3s var(--ez),border-color .3s}#rf:hover{border-color:var(--acc)}#rf.spin{animation:spin .6s var(--ez)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.selwrap{position:relative;flex:1;min-width:0}.selwrap::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2.5px solid var(--acc);border-bottom:2.5px solid var(--acc);transform:translateY(-70%) rotate(45deg);pointer-events:none;transition:transform .3s var(--ez)}.selwrap:hover::after{transform:translateY(-35%) rotate(45deg)}
+.selwrap select{width:100%;appearance:none;background:var(--bd);border:1px solid var(--bd);border-radius:12px;padding:10px 42px 10px 14px;font-size:17px;font-weight:700;cursor:pointer;text-overflow:ellipsis}.selwrap select:hover{border-color:var(--acc)}
 @keyframes up{from{opacity:0;transform:translateY(18px)}}@keyframes inl{from{opacity:0;transform:translateX(-24px)}}@keyframes fade{from{opacity:0}}
 @keyframes pop{from{opacity:0;transform:scale(.92)}}@keyframes float{50%{transform:translateY(-5px)}}@keyframes nudge{50%{transform:translateX(6px)}}
 @keyframes ping{0%{box-shadow:0 0 0 0 rgba(93,240,140,.6)}70%,100%{box-shadow:0 0 0 8px transparent}}

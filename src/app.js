@@ -22,6 +22,19 @@ async function shot() {
   catch (e) { log('ошибка снимка'); } finally { busy = false; }
 }
 function fileToShow(f) { if (!f || !f.type.startsWith('image/')) return toast('Нужна картинка'); const fr = new FileReader(); fr.onload = () => show(fr.result); fr.readAsDataURL(f); }
+let wins = [];
+const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function syncSel() {
+  const s = $('#srcSel'); if (!s) return; const names = [...wins]; if (!names.includes(cfg.windowName)) names.unshift(cfg.windowName);
+  s.innerHTML = names.map(n => `<option value="${esc(n)}">${esc(n)}${wins.includes(n) ? '' : ' (не запущено)'}</option>`).join(''); s.value = cfg.windowName;
+  $('#found').textContent = wins.includes(cfg.windowName) ? 'Окно найдено' : 'Запустите приложение и нажмите ↻';
+}
+async function loadWins(manual) {
+  if (manual === true) { const b = $('#rf'); b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); }
+  let n = []; try { n = await api.windows(); } catch (e) {}
+  const changed = JSON.stringify(n) !== JSON.stringify(wins); wins = n;
+  if (manual === true || (changed && document.activeElement !== $('#srcSel'))) syncSel();
+}
 function renderCap() {
   if (cfg.manual) {
     $('#cap').innerHTML = '<div class="drop" id="dz"><svg class="i"><use href="#up"/></svg>Перетащите скриншот сюда<small>или нажмите, или Ctrl+V</small></div><input type="file" id="fi" accept="image/*" hidden>';
@@ -33,10 +46,12 @@ function renderCap() {
 }
 document.addEventListener('paste', e => { if (cfg.manual) fileToShow([...e.clipboardData.files][0]); });
 document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', e => e.preventDefault());
-function apply() { document.documentElement.dataset.theme = cfg.theme; $('#src').textContent = cfg.windowName; renderCap(); }
+function apply() { document.documentElement.dataset.theme = cfg.theme; renderCap(); syncSel(); }
 async function save(c) { cfg = await api.setCfg(c); apply(); }
 (async () => {
-  cfg = await api.getCfg(); apply(); go('home');
+  cfg = await api.getCfg(); apply(); go('home'); loadWins();
+  $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); setInterval(() => loadWins(), 6000);
+  $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); $('#wname').value = cfg.windowName; };
   api.diag().then(d => $('#ver').textContent = 'v' + d.version);
   $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; $('#interval').value = cfg.interval; $('#manual').checked = cfg.manual; $('#format').value = cfg.format; $('#wname').value = cfg.windowName;
   $('#theme').onchange = e => save({ theme: e.target.value }); $('#auto').onchange = e => save({ auto: e.target.checked });
