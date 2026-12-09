@@ -24,8 +24,19 @@ const part = d => {
   const im = img.getSize().width > MAXW ? img.resize({ width: MAXW, quality: 'best' }) : img;
   return { inlineData: { mimeType: 'image/jpeg', data: im.toJPEG(93).toString('base64') } };
 };
-async function call(parts, { apiKey, model }, schema) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+const dead = new Map(); let cur = 0; // ключи, у которых закончился лимит, временно пропускаются
+async function call(parts, cfg, schema) {
+  const keys = cfg.keys; let lastErr;
+  for (let step = 0; step < keys.length; step++) {
+    const idx = (cur + step) % keys.length, key = keys[idx];
+    if ((dead.get(key) || 0) > Date.now()) continue;
+    try { const t = await callKey(parts, cfg.model, key, schema); cur = idx; return t; }
+    catch (e) { lastErr = e; if (e.rotate) { dead.set(key, Date.now() + e.rotate); continue; } throw e; }
+  }
+  throw lastErr || new Error('Все ключи временно исчерпаны (лимит Gemini). Попробуйте через минуту или завтра');
+}
+async function callKey(parts, model, key, schema) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
   const body = JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0, ...(schema ? { responseSchema: SCHEMA } : {}) } });
   let last;
   for (let a = 0; a < 3; a++) {
@@ -39,13 +50,18 @@ async function call(parts, { apiKey, model }, schema) {
         throw new Error('Пустой ответ модели' + (json.candidates[0].finishReason ? ' (' + json.candidates[0].finishReason + ')' : ''));
       }
       const msg = (json.error && json.error.message) || (json.promptFeedback && json.promptFeedback.blockReason) || ('HTTP ' + res.status);
-      if (res.status === 400 && schema) return call(parts, { apiKey, model }, false);
-      if (![429, 500, 503].includes(res.status)) throw new Error(msg);
+      if (res.status === 429) throw Object.assign(new Error('Лимит ключа исчерпан: ' + msg), { rotate: 60000 });
+      if ([400, 401, 403].includes(res.status) && /api key|permission|expired|invalid|denied/i.test(msg)) throw Object.assign(new Error('Ключ не подходит: ' + msg), { rotate: 3600000 });
+      if (res.status === 400 && schema) return callKey(parts, model, key, false);
+      if (![500, 503].includes(res.status)) throw new Error(msg);
       last = new Error(msg); await sleep(1500 * (a + 1));
-    } catch (e) { if (e.name === 'AbortError') last = new Error('Превышено время ожидания ответа'); else if (/fetch failed/i.test(e.message)) last = new Error('Нет связи с интернетом / API'); else throw e; await sleep(1200); }
-    finally { clearTimeout(t); }
+    } catch (e) {
+      if (e.rotate) throw e;
+      if (e.name === 'AbortError') last = new Error('Превышено время ожидания ответа'); else if (/fetch failed/i.test(e.message)) last = new Error('Нет связи с интернетом / API'); else throw e;
+      await sleep(1200);
+    } finally { clearTimeout(t); }
   }
-  throw last || new Error('Ошибка API');
+  throw Object.assign(last || new Error('Ошибка API'), { rotate: 20000 });
 }
 const parse = txt => {
   let d; const t = txt.replace(/```json|```/g, '').trim();
@@ -66,8 +82,8 @@ const collect = d => {
   return { items: [...seen.values()], warn, total: num(d.total) };
 };
 module.exports = async function processImage(list, cfg) {
-  const { apiKey, groups } = cfg;
-  if (!apiKey) throw new Error('Укажите ключ API в Настройках');
+  const { groups } = cfg;
+  if (!cfg.keys || !cfg.keys.length) throw new Error('Укажите ключ API в Настройках');
   if (!groups || !groups.length) throw new Error('Список групп отчёта пуст (Настройки)');
   const imgs = list.map(part), gn = groups.map(g => ({ g, k: norm(g) }));
   const run = async hint => collect(parse(await call([{ text: PROMPT(groups, hint) }, ...imgs], cfg, true)));

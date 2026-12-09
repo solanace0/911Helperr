@@ -5,6 +5,9 @@ const U = p => path.join(app.getPath('userData'), p);
 const GROUPS = ["Ангіопротектори", "Антигістамінні", "Біль", "Вітаміни", "ВМП та Медтехніка", "Гастро", "Дерматологія", "Діють на органи чуття", "Еректильна дисфункція", "Застуда", "Метаболізм", "Протимікробні", "Протипаразитарні", "Розчин внутрішньовенний", "Серцево-судинні / Седативні", "Урологія/Гінекологія", "Фітотерапія"];
 const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: 'png', windowName: 'Discord', asked: false, apiKey: '', model: 'gemini-3.5-flash-lite', groups: GROUPS, selfReport: true };
 const cfg = () => { try { return { ...def, ...JSON.parse(fs.readFileSync(U('config.json'))) }; } catch { return { ...def }; } };
+let BUILTIN = []; try { const j = require('./key.json'); BUILTIN = [].concat(j.keys || j.k || []); } catch {}
+const splitKeys = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+const eff = () => { const c = cfg(); return { ...c, keys: [...new Set([...splitKeys(c.apiKey), ...BUILTIN.flatMap(splitKeys)])] }; };
 const dir = n => { const p = U(n); fs.mkdirSync(p, { recursive: true }); return p; };
 let win;
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -55,7 +58,7 @@ h('capture', async (name, auto) => {
   try { return await doCapture(name); } finally { if (vis) { if (auto) win.showInactive(); else { win.show(); win.focus(); } } }
 });
 h('process', async list => {
-  list = [].concat(list); const c = cfg();
+  list = [].concat(list); const c = eff();
   list.forEach((d, i) => { const img = require('electron').nativeImage.createFromDataURL(d); if (img.isEmpty()) return; fs.writeFileSync(path.join(dir('shots'), `shot-${Date.now()}-${i}.${c.format}`), c.format === 'jpg' ? img.toJPEG(92) : img.toPNG()); });
   if (!c.selfReport) return { rows: [], extra: [], saved: true };
   try { return await processImage(list, c); } catch (e) { return { rows: [], extra: [], error: e.message }; }
