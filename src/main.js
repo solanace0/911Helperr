@@ -1,13 +1,11 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, shell, screen, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs');
-const processImage = require('./process');
+const { processForHome } = require('./process'), { scanFull } = require('./scanner'), P = require('./row-parser'), ocr = require('./ocr');
 const U = p => path.join(app.getPath('userData'), p);
-const GROUPS = ["Ангіопротектори", "Антигістамінні", "Біль", "Вітаміни", "ВМП та Медтехніка", "Гастро", "Дерматологія", "Діють на органи чуття", "Еректильна дисфункція", "Застуда", "Метаболізм", "Протимікробні", "Протипаразитарні", "Розчин внутрішньовенний", "Серцево-судинні / Седативні", "Урологія/Гінекологія", "Фітотерапія"];
-const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: 'png', windowName: 'Discord', asked: false, apiKey: '', model: 'gemini-3.5-flash-lite', groups: GROUPS, selfReport: true };
-const cfg = () => { try { return { ...def, ...JSON.parse(fs.readFileSync(U('config.json'))) }; } catch { return { ...def }; } };
-let BUILTIN = []; try { const j = require('./key.json'); BUILTIN = [].concat(j.keys || j.k || []); } catch {}
-const splitKeys = s => String(s || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
-const eff = () => { const c = cfg(); return { ...c, keys: [...new Set(BUILTIN.flatMap(splitKeys))] }; };
+const GROUPS = P.GROUPS;
+const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: 'png', windowName: 'Pc_ekka', asked: false, groups: GROUPS, selfReport: true };
+const cfg = () => { let c; try { c = { ...def, ...JSON.parse(fs.readFileSync(U('config.json'))), groups: GROUPS }; } catch { c = { ...def }; } if (c.windowName === 'Discord') c.windowName = 'Pc_ekka'; return c; };
+const eff = () => ({ ...cfg(), groups: GROUPS });
 const dir = n => { const p = U(n); fs.mkdirSync(p, { recursive: true }); return p; };
 let win;
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -21,6 +19,7 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => win.show());
 });
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.close(); });
 const h = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a));
 h('win', a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close(); });
 h('cfg:get', () => cfg());
@@ -61,7 +60,7 @@ h('process', async list => {
   list = [].concat(list); const c = eff();
   list.forEach((d, i) => { const img = require('electron').nativeImage.createFromDataURL(d); if (img.isEmpty()) return; fs.writeFileSync(path.join(dir('shots'), `shot-${Date.now()}-${i}.${c.format}`), c.format === 'jpg' ? img.toJPEG(92) : img.toPNG()); });
   if (!c.selfReport) return { rows: [], extra: [], saved: true };
-  try { return await processImage(list, c); } catch (e) { return { rows: [], extra: [], error: e.message }; }
+  try { return await processForHome(list); } catch (e) { return { rows: [], extra: [], error: e.message }; }
 });
 h('clip', t => require('electron').clipboard.writeText(String(t)));
 h('history', () => fs.readdirSync(dir('shots')).sort().reverse().slice(0, 50).map(f => ({ name: f, path: path.join(dir('shots'), f) })));
@@ -97,4 +96,42 @@ h('windows', async () => {
   let n = s.map(x => x.name);
   if (process.platform === 'win32') n = n.concat((await PS(`Get-Process|Where-Object{$_.MainWindowHandle -ne 0 -and $_.MainWindowTitle}|ForEach-Object{$_.MainWindowTitle}`, '')).split(/\r?\n/));
   return [...new Set(n.map(x => x.trim()).filter(x => x && x !== '911Helper'))].sort((a, b) => a.localeCompare(b));
+});
+
+// ---------- Повне сканування (Pc_ekka) ----------
+let scanCancel = false;
+const grabWindow = async name => {
+  const src = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 3840, height: 2160 } });
+  const q = String(name).toLowerCase(), own = new Set(['911helper', win ? win.getTitle().toLowerCase() : '']);
+  const wins = src.filter(s => !own.has(s.name.toLowerCase()) && !s.thumbnail.isEmpty());
+  return wins.find(s => s.name === name) || wins.find(s => s.name.toLowerCase().includes(q)) || null;
+};
+const sendP = o => { try { win.webContents.send('scan:progress', o); if (typeof o.pct === 'number') win.setProgressBar(Math.min(1, o.pct / 100)); } catch {} };
+h('scan:start', async name => {
+  scanCancel = false; const wasMax = win.isMaximized();
+  globalShortcut.register('Escape', () => { scanCancel = true; });
+  win.minimize(); await sleep(600); // 911Helper не потрапляє в кадр і не заважає прокрутці
+  try {
+    const r = await scanFull(name, { grabWindow, onProgress: sendP, cancelled: () => scanCancel });
+    sendP({ stage: 'dedupe', pct: 90 }); const result = r.pages.length ? P.combine(r.pages) : null;
+    if (r.cancelled) { if (result) fs.writeFileSync(U('scan-session.json'), JSON.stringify({ ts: Date.now(), result })); return { cancelled: true, partial: !!result }; }
+    sendP({ stage: 'process', pct: 96 });
+    return { result, incomplete: !!r.incomplete, pages: r.pages.length };
+  } catch (e) { return { error: e.message }; }
+  finally { globalShortcut.unregister('Escape'); win.setProgressBar(-1); win.restore(); if (wasMax) win.maximize(); win.show(); win.focus(); }
+});
+h('scan:cancel', () => { scanCancel = true; });
+// ---------- Локальне сховище таблиці (JSON у userData + резервні копії) ----------
+const TF = () => U('table.json');
+h('tbl:load', () => { for (const f of [TF(), TF() + '.bak']) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} } return null; });
+h('tbl:save', d => {
+  const f = TF(), tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(d));
+  try { if (fs.existsSync(f)) { fs.copyFileSync(f, f + '.bak'); const bd = dir('backups'), day = new Date().toISOString().slice(0, 10), bf = path.join(bd, `table-${day}.json`);
+      if (!fs.existsSync(bf)) { fs.copyFileSync(f, bf); fs.readdirSync(bd).sort().reverse().slice(15).forEach(x => fs.unlinkSync(path.join(bd, x))); } } } catch {}
+  fs.renameSync(tmp, f); return true;
+});
+h('tbl:xlsx', async o => {
+  const d = app.getPath('downloads'); fs.mkdirSync(d, { recursive: true });
+  const f = uniq(path.join(d, `911Helper-zvit-${o.year}-${String(o.month).padStart(2, '0')}.xlsx`));
+  require('./excel-export').build(o, f); shell.showItemInFolder(f); return f;
 });

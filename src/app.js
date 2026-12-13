@@ -1,4 +1,4 @@
-const $ = s => document.querySelector(s), PAGES = ['home', 'history', 'settings', 'diag'];
+const $ = s => document.querySelector(s), PAGES = ['home', 'history', 'settings', 'diag', 'sheet'];
 let cfg, rows = [], timer, busy = false, tt;
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2400); };
 const log = t => { $('#last').textContent = `Последнее действие: ${t} (${new Date().toLocaleTimeString('ru-RU')})`; const c = $('#lastc'); c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); toast(t); };
@@ -8,6 +8,7 @@ function go(p) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
   $('#nav').style.setProperty('--n', PAGES.indexOf(p));
   if (p === 'history') api.history().then(l => $('#hl').innerHTML = l.map((f, i) => `<div style="animation-delay:${i * 30}ms">${f.name}</div>`).join('') || 'Пока пусто');
+  if (p === 'sheet' && window.TBL) TBL.show();
   if (p === 'diag') api.diag().then(d => $('#dg').textContent = JSON.stringify(d, null, 2));
 }
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go(b.dataset.p));
@@ -49,9 +50,10 @@ async function loadWins(manual) {
 }
 function renderCap() {
   const sr = !!cfg.selfReport;
-  const btn = `<button class="snap" id="sb"><svg class="i"><use href="#cam"/></svg>Сделать скриншот<small>${sr ? 'Получить и обработать данные' : 'Сохранить снимок в историю'}</small></button>`;
+  const btn = sr ? '<div class="snapw"><button class="snap" id="sb"><svg class="i"><use href="#cam"/></svg>Повне сканування<small>Автоматично пройти всю таблицю 1С</small></button><button class="ghost" id="sb1">Один знімок</button></div>'
+    : '<button class="snap" id="sb"><svg class="i"><use href="#cam"/></svg>Сделать скриншот<small>Сохранить снимок в историю</small></button>';
   const dz = '<div class="drop" id="dz"><svg class="i"><use href="#up"/></svg>Перетащите скриншоты сюда<small>или нажмите, или Ctrl+V</small></div><input type="file" id="fi" accept="image/*" multiple hidden>';
-  $('#cap').className = sr ? 'two' : ''; $('#cap').innerHTML = sr ? btn + dz : btn; $('#sb').onclick = () => shot();
+  $('#cap').className = sr ? 'two' : ''; $('#cap').innerHTML = sr ? btn + dz : btn; $('#sb').onclick = () => sr ? window.TBL.scan('sales') : shot(); if (sr) $('#sb1').onclick = () => shot();
   if (sr) {
     const z = $('#dz'); z.onclick = () => $('#fi').click(); $('#fi').onchange = e => fileToShow(e.target.files);
     z.ondragover = e => { e.preventDefault(); z.classList.add('over'); }; z.ondragleave = () => z.classList.remove('over');
@@ -59,7 +61,7 @@ function renderCap() {
   }
   clearInterval(timer); if (cfg.auto) timer = setInterval(() => shot(true), Math.max(5, cfg.interval) * 1000);
 }
-document.addEventListener('paste', e => { if (cfg.selfReport) fileToShow(e.clipboardData.files); });
+document.addEventListener('paste', e => { if (cfg.selfReport && $('#home').classList.contains('on') && e.clipboardData.files.length) fileToShow(e.clipboardData.files); });
 document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', e => e.preventDefault());
 function apply() { document.documentElement.dataset.theme = cfg.theme; document.body.classList.toggle('sr-on', !!cfg.selfReport); renderCap(); syncSel(); }
 async function save(c) { cfg = await api.setCfg(c); apply(); }

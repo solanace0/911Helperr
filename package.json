@@ -1,40 +1,42 @@
 {
- "name": "911helper",
- "version": "2.7.1",
- "description": "911Helper",
- "main": "src/main.js",
- "scripts": {
-  "start": "electron .",
-  "build": "electron-builder --win nsis --publish never"
- },
- "devDependencies": {
-  "electron": "^33.0.0",
-  "electron-builder": "^25.0.0"
- },
- "build": {
-  "appId": "app.helper911",
-  "productName": "911Helper",
-  "win": {
-   "icon": "assets/icon.ico"
+  "name": "911helper",
+  "version": "3.0.0",
+  "description": "911Helper",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis --publish never"
   },
-  "files": [
-   "src/**",
-   "assets/**"
-  ],
-  "nsis": {
-   "oneClick": false,
-   "allowToChangeInstallationDirectory": true,
-   "createDesktopShortcut": false
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
   },
-  "artifactName": "911Helper-Setup-${version}.${ext}",
-  "asar": true,
-  "electronLanguages": [
-   "ru",
-   "en-US"
-  ],
-  "compression": "normal"
- },
- "dependencies": {
-  "xlsx": "^0.18.5"
- }
+  "build": {
+    "appId": "app.helper911",
+    "productName": "911Helper",
+    "win": {
+      "icon": "assets/icon.ico"
+    },
+    "files": [
+      "src/**",
+      "assets/**"
+    ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false
+    },
+    "artifactName": "911Helper-Setup-${version}.${ext}",
+    "asar": false,
+    "electronLanguages": [
+      "ru",
+      "en-US"
+    ],
+    "compression": "normal"
+  },
+  "dependencies": {
+    "tesseract.js": "^5.1.1",
+    "xlsx": "^0.18.5",
+    "xlsx-js-style": "^1.2.0"
+  }
 }
