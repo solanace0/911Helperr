@@ -22,8 +22,8 @@
   <div class="box"><small>Куда переносить</small><b>911Helper</b><em>Таблица готова</em></div></div></div>
  <div id="cap"></div>
  <div class="card sr" id="res" hidden><h3>Результат</h3><img id="prev"><table id="tbl"></table><p id="extra"></p><details id="rawd"><summary>Что прочитано</summary><table id="raw"></table></details></div>
- <div class="sr"><h3 class="h">Экспорт результата</h3>
- <div class="exp"><button id="xl"><svg class="i"><use href="#file"/></svg>Скачать Excel</button><button id="pf"><svg class="i"><use href="#file"/></svg>Скачать таблицу (PDF)</button><button id="of"><svg class="i"><use href="#dir"/></svg>Открыть папку</button><button id="cp"><svg class="i"><use href="#file"/></svg>Копировать столбец</button></div></div>
+ <div class="sr"><h3 class="h">Результат</h3>
+ <div class="exp"><button id="of"><svg class="i"><use href="#dir"/></svg>Открыть папку</button><button id="cp"><svg class="i"><use href="#file"/></svg>Копировать столбец</button></div></div>
  <div class="card last" id="lastc"><span id="last">Последнее действие: —</span></div>
 </section>
 <section id="history" class="page"><div class="card"><h3>История скриншотов</h3><div id="hl" class="list"></div></div></section>
@@ -37,20 +37,25 @@
  <label>Интервал автоснимка, сек<select id="interval"><option value="10">10 сек</option><option value="15">15 сек</option><option value="30">30 сек</option><option value="60">1 мин</option><option value="120">2 мин</option><option value="300">5 мин</option><option value="600">10 мин</option></select></label>
  <label>Формат<select id="format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
  </div>
+ <div class="card sr"><h3>Актуальність даних</h3><label>Вважати дані застарілими через<select id="stale"><option value="1">1 годину</option><option value="2">2 години</option><option value="4">4 години</option><option value="8">8 годин</option><option value="12">12 годин</option><option value="24">24 години</option><option value="48">2 доби</option><option value="72">3 доби</option></select></label><p class="hint">Після цього часу від останнього повного сканування над таблицею з’явиться «Потрібно оновити дані».</p></div>
  <div class="card sr"><h3>Группы отчёта (порядок строк)</h3><div id="groups" class="glist"></div></div>
  <div class="card"><h3>Система</h3><button class="big" id="sc">Добавить на рабочий стол</button></div></section>
-<section id="diag" class="page"><div class="card"><h3>Диагностика</h3><pre id="dg"></pre></div></section>
+<section id="diag" class="page"><div class="card" id="chcard"><h3>Динаміка виконання плану</h3><div class="chtl"><select id="ch-g" title="Режим графіка"></select><select id="ch-m" title="Місяць"></select><select id="ch-y" title="Рік"></select></div><div id="ch-box"></div></div>
+ <div class="card"><h3>Диагностика</h3><pre id="dg"></pre></div>
+ <div class="card"><h3>Перевірка Windows UI Automation</h3><p class="hint">Відкрийте Pc_ekka з таблицею «План за симптомами» і натисніть кнопку: програма лише читає вікно та показує, які дані 1С віддає напряму (без OCR).</p><button class="big" id="uiap">Перевірити UI Automation</button><pre id="uiar"></pre></div></section>
 <section id="sheet" class="page"><div class="shell">
  <div class="tbar"><select id="sh-m" title="Місяць"></select><select id="sh-y" title="Рік"></select>
-  <button id="sh-fill" class="pri">Заповнити план</button><button id="sh-scan" class="pri">Повне сканування</button><button id="sh-xl">Скачати Excel</button><button id="sh-clear">Очистити</button><button id="sh-hist">Історія</button><button id="sh-set" title="Параметри відображення">⚙</button>
+  <button id="sh-fill" class="pri rep">Заповнити план</button><button id="sh-scan" class="pri rep">Повне сканування</button><button id="sh-clear" class="rep">Очистити</button><span id="sh-pickd" class="rep pickd"></span><button id="sh-set" class="rep" title="Параметри відображення">⚙</button>
   <span class="sp"></span><span id="sh-editbtns" hidden><button id="sh-save" class="pri">Зберегти зміни</button><button id="sh-cancel">Скасувати</button></span>
-  <button id="sh-pen" title="Редагувати"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19l-4 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button></div>
- <div class="fbar"><input id="sh-addr" readonly><span class="fx">fx</span><input id="sh-f" spellcheck="false" readonly></div>
- <div class="gridwrap" id="sh-wrap" tabindex="0"><table id="sh-grid"></table></div>
- <div class="sbar"><div id="sh-tabs"></div><span id="sh-st"></span><span class="zoom"><button id="sh-zm" title="Зменшити">−</button><b id="sh-zv">100%</b><button id="sh-zp" title="Збільшити">+</button><button id="sh-z0" title="Скинути масштаб">100%</button></span></div>
+  <button id="sh-pen" class="rep" title="Редагувати"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19l-4 1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button></div>
+ <div id="sh-state" class="stbox"></div>
+ <div class="fbar rep"><input id="sh-addr" readonly><span class="fx">fx</span><input id="sh-f" spellcheck="false" readonly></div>
+ <div class="gridwrap rep" id="sh-wrap" tabindex="0"><table id="sh-grid"></table></div>
+ <div class="hv" id="sh-hv"></div>
+ <div class="sbar"><div id="sh-sheets"><button class="stab on" data-s="report">Звіт</button><button class="stab" data-s="history">Історія</button></div><div id="sh-tabs" class="rep"></div><span id="sh-st"></span><span class="zoom rep"><button id="sh-zm" title="Зменшити">−</button><b id="sh-zv">100%</b><button id="sh-zp" title="Збільшити">+</button><button id="sh-z0" title="Скинути масштаб">100%</button></span></div>
 </div><div id="sh-modal" class="modal" hidden><div class="mbox" id="sh-mbox"></div></div></section>
 </main>
 <div id="toast"></div>
 <div id="ask" class="modal" hidden><div class="card"><h3>Добавить 911Helper на рабочий стол?</h3><p>Ярлык появится на рабочем столе для быстрого запуска.</p>
 <div class="btns"><button class="big" id="yes">Добавить</button><button id="no">Не сейчас</button></div></div></div>
-<script src="app.js"></script><script src="table.js"></script></body></html>
+<script src="app.js"></script><script src="table.js"></script><script src="chart.js"></script></body></html>

@@ -1,9 +1,9 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer, shell, screen, globalShortcut } = require('electron');
 const path = require('path'), fs = require('fs');
-const { processForHome } = require('./process'), { scanFull } = require('./scanner'), P = require('./row-parser'), ocr = require('./ocr');
+const { processForHome, ocrWords } = require('./process'), { scanFull } = require('./scanner'), P = require('./row-parser'), ocr = require('./ocr'), X = require('./extract'), uia = require('./uia'), DB = require('./db');
 const U = p => path.join(app.getPath('userData'), p);
 const GROUPS = P.GROUPS;
-const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: 'png', windowName: 'Pc_ekka', asked: false, groups: GROUPS, selfReport: true };
+const def = { theme: 'dark', auto: false, interval: 30, manual: false, format: 'png', windowName: 'Pc_ekka', asked: false, groups: GROUPS, selfReport: true, staleHours: 24 };
 const cfg = () => { let c; try { c = { ...def, ...JSON.parse(fs.readFileSync(U('config.json'))), groups: GROUPS }; } catch { c = { ...def }; } if (c.windowName === 'Discord') c.windowName = 'Pc_ekka'; return c; };
 const eff = () => ({ ...cfg(), groups: GROUPS });
 const dir = n => { const p = U(n); fs.mkdirSync(p, { recursive: true }); return p; };
@@ -19,7 +19,7 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => win.show());
 });
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.close(); });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); ocr.close(); try { store && store.close(); } catch {} });
 const h = (n, f) => ipcMain.handle(n, (_, ...a) => f(...a));
 h('win', a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else win.close(); });
 h('cfg:get', () => cfg());
@@ -60,30 +60,14 @@ h('process', async list => {
   list = [].concat(list); const c = eff();
   list.forEach((d, i) => { const img = require('electron').nativeImage.createFromDataURL(d); if (img.isEmpty()) return; fs.writeFileSync(path.join(dir('shots'), `shot-${Date.now()}-${i}.${c.format}`), c.format === 'jpg' ? img.toJPEG(92) : img.toPNG()); });
   if (!c.selfReport) return { rows: [], extra: [], saved: true };
-  try { return await processForHome(list); } catch (e) { return { rows: [], extra: [], error: e.message }; }
+  const t = new Date(), mk = DB.mkOf(t.getFullYear(), t.getMonth() + 1);
+  try { const r = await processForHome(list); const got = r.rows.filter(x => x[1] !== '').length;
+    await log({ mk, kind: 'quick', method: 'ocr', rows: r.raw.length, grp: got, errors: (r.warn || []).length, review: 0, status: r.ok ? 'Успішно' : 'З попередженнями', descr: `Знімків: ${list.length}, груп зі значеннями: ${got}`, detail: { errorLog: r.warn || [] } }); return r; }
+  catch (e) { await log({ mk, kind: 'quick', method: 'ocr', status: 'Помилка', descr: e.message, errors: 1, detail: { errorLog: [e.message] } }); return { rows: [], extra: [], error: e.message }; }
 });
 h('clip', t => require('electron').clipboard.writeText(String(t)));
 h('history', () => fs.readdirSync(dir('shots')).sort().reverse().slice(0, 50).map(f => ({ name: f, path: path.join(dir('shots'), f) })));
 h('openFolder', () => shell.openPath(dir('shots')));
-const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
-const uniq = p => { let n = 1, q = p; const e = path.extname(p), b = p.slice(0, -e.length); while (fs.existsSync(q)) q = `${b} (${n++})${e}`; return q; };
-const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-h('export', async (kind, rows) => {
-  const d = app.getPath('downloads'); fs.mkdirSync(d, { recursive: true });
-  let f;
-  if (kind === 'excel') {
-    f = uniq(path.join(d, `911Helper-table-${stamp()}.xlsx`));
-    const XLSX = require('xlsx'), wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = (rows[0] || []).map((_, c) => ({ wch: Math.min(60, Math.max(12, ...rows.map(r => String(r[c] ?? '').length + 2))) }));
-    XLSX.utils.book_append_sheet(wb, ws, '911Helper'); XLSX.writeFile(wb, f);
-  } else {
-    f = uniq(path.join(d, `911Helper-table-${stamp()}.pdf`));
-    const html = `<!doctype html><meta charset=utf-8><style>@page{margin:18mm}body{font-family:'Segoe UI',Arial,sans-serif;color:#1c2350}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 16px;color:#56609b;font-size:12px}table{width:100%;border-collapse:collapse;font-size:13px}th{background:#6f86f5;color:#fff;text-align:left}th,td{padding:8px 10px;border:1px solid #c9d2ff}tr:nth-child(even) td{background:#f1f4ff}</style><table>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
-    const w = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
-    try { await w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html)); fs.writeFileSync(f, await w.webContents.printToPDF({ printBackground: true, pageSize: 'A4' })); } finally { w.destroy(); }
-  }
-  shell.showItemInFolder(f); return f;
-});
 h('shortcut', () => {
   const lnk = path.join(app.getPath('desktop'), '911Helper.lnk');
   const ok = shell.writeShortcutLink(lnk, 'create', { target: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: app.isPackaged ? '' : `"${app.getAppPath()}"`,
@@ -98,6 +82,21 @@ h('windows', async () => {
   return [...new Set(n.map(x => x.trim()).filter(x => x && x !== '911Helper'))].sort((a, b) => a.localeCompare(b));
 });
 
+// ---------- Локальна SQLite-база: ініціалізація ----------
+let store = null, storeErr = null, pending = null;
+const dbReady = (async () => {
+  try { store = await DB.open({ file: U('911helper.db'), backupDir: path.join(app.getPath('userData'), 'backups') });
+    store.importLegacy(U('table.json'));
+    try { pending = JSON.parse(fs.readFileSync(U('pending-scan.json'), 'utf8')); } catch { pending = null; }
+  } catch (e) { storeErr = e; }
+})();
+const S = async () => { await dbReady; if (!store) throw new Error('Базу даних не вдалося відкрити: ' + (storeErr && storeErr.message)); return store; };
+const log = async o => { try { return (await S()).logOp(o); } catch { return null; } };
+const savePending = p => { pending = p; try { if (p) fs.writeFileSync(U('pending-scan.json'), JSON.stringify(p)); else fs.rmSync(U('pending-scan.json'), { force: true }); } catch {} };
+const safe = f => async (...a) => { try { return await f(...a); } catch (e) { return { ok: false, error: e.message, save: !!e.save }; } };
+const mkOf = o => DB.mkOf(o.y, o.m);
+const isCur = mk => { const t = new Date(); return mk === DB.mkOf(t.getFullYear(), t.getMonth() + 1); };
+
 // ---------- Повне сканування (Pc_ekka) ----------
 let scanCancel = false;
 const grabWindow = async name => {
@@ -107,31 +106,42 @@ const grabWindow = async name => {
   return wins.find(s => s.name === name) || wins.find(s => s.name.toLowerCase().includes(q)) || null;
 };
 const sendP = o => { try { win.webContents.send('scan:progress', o); if (typeof o.pct === 'number') win.setProgressBar(Math.min(1, o.pct / 100)); } catch {} };
-h('scan:start', async name => {
-  scanCancel = false; const wasMax = win.isMaximized();
+h('scan:start', async (name, o = {}) => {
+  scanCancel = false; const wasMax = win.isMaximized(), mk = DB.mkOf(o.y, o.m), kind = o.mode === 'plan' ? 'plan' : 'scan_full';
   globalShortcut.register('Escape', () => { scanCancel = true; });
   win.minimize(); await sleep(600); // 911Helper не потрапляє в кадр і не заважає прокрутці
   try {
-    const r = await scanFull(name, { grabWindow, onProgress: sendP, cancelled: () => scanCancel });
+    const r = await scanFull(name, { grabWindow, onProgress: sendP, cancelled: () => scanCancel, ocrWords, uia });
     sendP({ stage: 'dedupe', pct: 90 }); const result = r.pages.length ? P.combine(r.pages) : null;
-    if (r.cancelled) { if (result) fs.writeFileSync(U('scan-session.json'), JSON.stringify({ ts: Date.now(), result })); return { cancelled: true, partial: !!result }; }
+    if (r.cancelled) { await log({ mk, kind, method: result ? X.methodOf(result.stats) : null, status: 'Неповне', complete: false, reason: 'Сканування зупинено користувачем', descr: `Опрацьовано сторінок: ${r.pages.length}. У таблицю нічого не записано`, detail: { reasons: ['Зупинено користувачем'] } });
+      if (result) fs.writeFileSync(U('scan-session.json'), JSON.stringify({ ts: Date.now(), result })); return { cancelled: true, partial: !!result }; }
     sendP({ stage: 'process', pct: 96 });
-    return { result, incomplete: !!r.incomplete, pages: r.pages.length };
-  } catch (e) { return { error: e.message }; }
+    if (!result) { const reason = 'У вікні не знайдено жодного рядка таблиці'; await log({ mk, kind, status: 'Помилка', complete: false, reason, descr: reason }); return { error: reason }; }
+    // рядки макрогруп, назву яких прочитано, а значень немає (і жоден метод їх не добрав)
+    const lost = new Set(); r.pages.forEach(pg => (pg.nameOnly || []).forEach(n => { const i = P.matchGroup(n.name); if (i >= 0 && !result.groups[i].n) lost.add(i); }));
+    const a = X.assess(result, { limit: r.incomplete, nameOnly: lost.size });
+    return { result, incomplete: !!r.incomplete, pages: r.pages.length, method: a.method, methodLabel: X.LABEL[a.method], complete: a.complete, reasons: a.reasons, obtained: a.obtained, review: a.review, notFound: a.notFound, info: r.info };
+  } catch (e) { await log({ mk, kind, status: 'Помилка', complete: false, reason: e.message, descr: e.message, errors: 1, detail: { errorLog: [e.message] } }); return { error: e.message }; }
   finally { globalShortcut.unregister('Escape'); win.setProgressBar(-1); win.restore(); if (wasMax) win.maximize(); win.show(); win.focus(); }
 });
 h('scan:cancel', () => { scanCancel = true; });
-// ---------- Локальне сховище таблиці (JSON у userData + резервні копії) ----------
-const TF = () => U('table.json');
-h('tbl:load', () => { for (const f of [TF(), TF() + '.bak']) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} } return null; });
-h('tbl:save', d => {
-  const f = TF(), tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(d));
-  try { if (fs.existsSync(f)) { fs.copyFileSync(f, f + '.bak'); const bd = dir('backups'), day = new Date().toISOString().slice(0, 10), bf = path.join(bd, `table-${day}.json`);
-      if (!fs.existsSync(bf)) { fs.copyFileSync(f, bf); fs.readdirSync(bd).sort().reverse().slice(15).forEach(x => fs.unlinkSync(path.join(bd, x))); } } } catch {}
-  fs.renameSync(tmp, f); return true;
-});
-h('tbl:xlsx', async o => {
-  const d = app.getPath('downloads'); fs.mkdirSync(d, { recursive: true });
-  const f = uniq(path.join(d, `911Helper-zvit-${o.year}-${String(o.month).padStart(2, '0')}.xlsx`));
-  require('./excel-export').build(o, f); shell.showItemInFolder(f); return f;
-});
+h('uia:probe', async () => uia.probe(cfg().windowName || 'Pc_ekka'));
+
+// ---------- Дані таблиці, історія, відновлення, статус ----------
+h('db:month', safe(async o => { const s = await S(), mk = mkOf(o); return { ok: true, ...s.month(mk), months: s.monthsOf(o.y), note: s.corruptNote }; }));
+h('db:view', safe(async v => { const s = await S(); if (v) s.setMeta('view', v); return { ok: true, view: s.getMeta('view', null) }; }));
+h('db:status', safe(async o => { const s = await S(), mk = mkOf(o); return { ok: true, ...s.status(mk, { isCurrent: isCur(mk), staleHours: cfg().staleHours, pending }) }; }));
+const applyArgs = a => ({ mk: mkOf(a), mode: a.mode, col: a.col, vals: a.vals, scan: a.scan });
+const doApply = async a => { const s = await S();
+  try { const r = s.applyScan(applyArgs(a)); if (pending && pending.mk === mkOf(a)) savePending(null); return { ok: true, mk: mkOf(a), ...r }; }
+  catch (e) { if (e.save) { savePending({ ...a, mk: mkOf(a), error: e.message, ts: Date.now() }); return { ok: false, save: true, error: e.message, pending: true }; } throw e; } };
+h('db:apply', safe(doApply));
+h('db:pending', safe(async () => ({ ok: true, pending: pending ? { y: pending.y, m: pending.m, mode: pending.mode, ts: pending.ts, error: pending.error } : null })));
+h('db:retry', safe(async () => { if (!pending) return { ok: false, error: 'Немає незбереженого результату' }; return doApply(pending); }));
+h('db:discard', safe(async () => { savePending(null); return { ok: true }; }));
+h('db:manual', safe(async o => { const s = await S(); return { ok: true, ...s.manualSave(mkOf(o), o.cells) }; }));
+h('db:clear', safe(async o => { const s = await S(); return { ok: true, ...s.clear(mkOf(o)) }; }));
+h('db:ops', safe(async o => { const s = await S(); return { ok: true, ops: s.ops({ mk: o.all ? null : mkOf(o), limit: 500 }), changes: s.changes({ mk: o.all ? null : mkOf(o), limit: 400 }) }; }));
+h('db:op', safe(async id => { const s = await S(), op = s.op(id); return op ? { ok: true, op } : { ok: false, error: 'Операцію не знайдено' }; }));
+h('db:restorePreview', safe(async id => { const s = await S(); return { ok: true, ...s.restorePreview(id) }; }));
+h('db:restore', safe(async (id, overwriteLocked) => { const s = await S(); return { ok: true, ...s.restore(id, !!overwriteLocked) }; }));

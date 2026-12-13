@@ -9,6 +9,7 @@ function go(p) {
   $('#nav').style.setProperty('--n', PAGES.indexOf(p));
   if (p === 'history') api.history().then(l => $('#hl').innerHTML = l.map((f, i) => `<div style="animation-delay:${i * 30}ms">${f.name}</div>`).join('') || 'Пока пусто');
   if (p === 'sheet' && window.TBL) TBL.show();
+  if (p === 'diag' && window.CHART) CHART.show();
   if (p === 'diag') api.diag().then(d => $('#dg').textContent = JSON.stringify(d, null, 2));
 }
 document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go(b.dataset.p));
@@ -70,7 +71,7 @@ async function save(c) { cfg = await api.setCfg(c); apply(); }
   $('#rf').onclick = () => loadWins(true); window.addEventListener('focus', () => loadWins()); $('#srcSel').parentElement.addEventListener('mouseenter', () => loadWins());
   $('#srcSel').onchange = async e => { await save({ windowName: e.target.value }); };
   api.diag().then(d => $('#ver').textContent = 'v' + d.version);
-  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; { const iv = $('#interval'); if (![...iv.options].some(o => +o.value === +cfg.interval)) iv.add(new Option(cfg.interval + ' сек', cfg.interval)); iv.value = cfg.interval; } $('#selfrep').checked = cfg.selfReport; $('#format').value = cfg.format; $('#groups').innerHTML = (cfg.groups || []).map((g, i) => `<div>${i + 1}. ${esc(g)}</div>`).join('');
+  $('#theme').value = cfg.theme; $('#auto').checked = cfg.auto; { const iv = $('#interval'); if (![...iv.options].some(o => +o.value === +cfg.interval)) iv.add(new Option(cfg.interval + ' сек', cfg.interval)); iv.value = cfg.interval; } $('#selfrep').checked = cfg.selfReport; { const sv = $('#stale'); if (![...sv.options].some(o => +o.value === +cfg.staleHours)) sv.add(new Option(cfg.staleHours + ' год', cfg.staleHours)); sv.value = cfg.staleHours; sv.onchange = e => { save({ staleHours: +e.target.value }); if (window.TBL) TBL.state(); }; } $('#format').value = cfg.format; $('#groups').innerHTML = (cfg.groups || []).map((g, i) => `<div>${i + 1}. ${esc(g)}</div>`).join('');
   $('#theme').onchange = e => save({ theme: e.target.value }); $('#auto').onchange = e => save({ auto: e.target.checked });
   $('#interval').onchange = e => save({ interval: Math.min(3600, Math.max(5, +e.target.value || 30)) }); $('#selfrep').onchange = e => save({ selfReport: e.target.checked });
   $('#format').onchange = e => save({ format: e.target.value });
@@ -79,8 +80,11 @@ async function save(c) { cfg = await api.setCfg(c); apply(); }
   if (!cfg.asked) { $('#ask').hidden = false;
     $('#yes').onclick = async () => { $('#ask').hidden = true; save({ asked: true }); await add(); };
     $('#no').onclick = () => { $('#ask').hidden = true; save({ asked: true }); }; }
-  $('#xl').onclick = async () => { if (rows.length) { await api.exportAs('excel', rows); log('Excel скачан в «Загрузки»'); } else toast('Сначала получите данные'); };
-  $('#pf').onclick = async () => { if (rows.length) { await api.exportAs('pdf', rows); log('таблица (PDF) скачана в «Загрузки»'); } else toast('Сначала получите данные'); };
   $('#of').onclick = () => api.openFolder();
+  $('#uiap').onclick = async () => { const b = $('#uiap'), o = $('#uiar'); b.disabled = true; o.textContent = 'Перевірка…';
+    try { const r = await api.uiaProbe(); o.textContent = r.available || r.elements != null
+      ? [`Результат: ${r.available ? 'UI Automation читає таблицю напряму' : 'UI Automation не дає всіх даних'}`, r.reason, `Текстових елементів: ${r.elements}`, `Заголовок таблиці знайдено: ${r.header ? 'так' : 'ні'}`, `Рядків таблиці: ${r.rows}, макрогруп: ${r.groups}, з числами: ${r.withNumbers}, лише назви: ${r.nameOnly}`,
+         r.scroll ? `Смуга прокрутки: ${r.scroll.vPct != null ? Math.round(r.scroll.vPct) + '%' : 'є'}` : 'Смуга прокрутки: не віддається', `Час читання: ${r.ms} мс`, `Приклад елементів: ${r.sample.join(' | ')}`].join('\n')
+      : 'UI Automation недоступна: ' + r.reason; } catch (e) { o.textContent = 'Помилка перевірки: ' + e.message; } b.disabled = false; };
   $('#cp').onclick = async () => { if (!rows.length) return toast('Сначала получите данные'); await api.clip(rows.map(r => r[1] === '' ? '' : String(r[1]).replace('.', ',')).join('\n')); log('столбец скопирован — вставьте в таблицу (Ctrl+V)'); };
 })();

@@ -38,7 +38,7 @@ h3{font-size:17px;margin-bottom:12px}.h{margin:0 0 12px}
 .drop{border:2.5px dashed var(--acc);background:var(--pn);color:var(--tx)}.drop .i{width:42px;height:42px;color:var(--acc);animation:float 3s ease-in-out infinite}
 .drop::before{content:"";position:absolute;inset:0;border-radius:24px;box-shadow:inset 0 0 40px var(--acc);opacity:0;animation:breathe 3s ease-in-out infinite}
 .drop.over{transform:scale(1.02);background:var(--bd)}.drop small{font-size:14px;font-weight:400;color:var(--mut)}
-.exp{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.exp{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 button{font:inherit}.exp button,#no{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px;border-radius:16px;border:1px solid var(--bd);background:var(--pn);color:var(--tx);cursor:pointer;font-size:15px;transition:transform .3s var(--ez),border-color .3s,box-shadow .3s}
 .exp button:hover,#no:hover{border-color:var(--acc);transform:translateY(-4px);box-shadow:0 10px 24px -12px var(--acc)}
 .big{padding:13px 24px;border-radius:14px;border:0;background:linear-gradient(135deg,var(--acc2),var(--acc));color:#fff;cursor:pointer;font-size:15px;transition:transform .25s var(--ez),box-shadow .3s}.big:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px var(--acc)}

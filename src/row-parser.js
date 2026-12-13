@@ -41,9 +41,9 @@ function findHeader(lines) {
   return null;
 }
 // Розбір однієї сторінки. state.header — заголовок із першої сторінки (якщо на цій його не видно)
-function parsePage(words, state = {}) {
-  const lines = toLines(words), own = findHeader(lines), hd = own || state.header, rows = []; let total = null;
-  if (!hd) return { rows, total, header: null };
+function parsePage(words, state = {}, src = 'ocr') {
+  const lines = toLines(words), own = findHeader(lines), hd = own || state.header, rows = [], nameOnly = []; let total = null;
+  if (!hd) return { rows, total, header: null, nameOnly };
   const near = x => hd.phrases.reduce((b, p) => Math.abs(p.cx - x) < Math.abs(b.cx - x) ? p : b);
   for (const l of lines) {
     if (own && l.cy <= hd.cy + l.h * 0.6) continue; // заголовок і все, що вище
@@ -57,10 +57,10 @@ function parsePage(words, state = {}) {
     const fld = a => { if (!a || !a.length) return null; const k = a[a.length - 1], r = cleanNum(k.t); return { v: r.v, fixed: r.fixed, bad: r.bad, c: Math.round(k.c), many: a.length > 1, raw: k.t }; };
     const plan = fld(cells.plan), sales = fld(cells.sales);
     if (/^(разом|итого|всього|всего)($|[\s\/:])/.test(norm(nm))) { total = { plan: plan && plan.v, sales: sales && sales.v }; continue; }
-    if (!plan && !sales) continue;
-    rows.push({ name: nm, plan, sales, y: l.cy });
+    if (!plan && !sales) { if (matchGroup(nm) >= 0) nameOnly.push({ name: nm, y: l.cy }); continue; } // назву прочитано, чисел немає
+    rows.push({ name: nm, plan, sales, y: l.cy, src });
   }
-  return { rows, total, header: hd };
+  return { rows, total, header: hd, nameOnly };
 }
 const rconf = r => Math.min(...['plan', 'sales'].map(k => r[k] ? r[k].c : 100));
 // Об'єднання сторінок: дублікати між сусідніми знімками враховуються один раз
@@ -74,21 +74,21 @@ function combine(pages) {
         if (rconf(r) > rconf(pv)) { const i = rows.indexOf(pv); r.conflict = true; rows[i] = r; fresh.push([k, r]); } continue; }
       rows.push(r); fresh.push([k, r]); }
     fresh.forEach(([k, r]) => seen.set(k, r)); });
-  const groups = GROUPS.map(g => ({ name: g, plan: null, sales: null, n: 0, review: false, notes: [] })), unknown = [];
+  const groups = GROUPS.map(g => ({ name: g, plan: null, sales: null, n: 0, review: false, notes: [], src: null })), unknown = [], bySrc = { uia: 0, ocr: 0, mixed: 0 };
   let sumP = 0, sumS = 0;
   rows.forEach(r => { const i = matchGroup(r.name);
     ['plan', 'sales'].forEach(f => { if (r[f] && r[f].v != null) { if (f === 'plan') sumP += r[f].v; else sumS += r[f].v; } });
-    if (i < 0) { unknown.push(r); return; } const g = groups[i]; g.n++;
+    if (i < 0) { unknown.push(r); return; } const g = groups[i]; g.n++; g.src = g.src && g.src !== r.src ? 'mixed' : (r.src || 'ocr'); bySrc[r.src || 'ocr']++;
     ['plan', 'sales'].forEach(f => { const x = r[f]; if (!x) return; if (x.bad || x.v == null) { g.review = true; g.notes.push(`Не вдалося прочитати число «${x.raw}» (${r.name})`); return; }
       g[f] = (g[f] || 0) + x.v; if (x.fixed) { g.review = true; g.notes.push(`Виправлено символи в числі «${x.raw}» → ${x.v / 100}`); } if (x.c < 50) { g.review = true; g.notes.push(`Низька впевненість розпізнавання (${x.c}%) для «${x.raw}»`); } if (x.many) { g.review = true; g.notes.push(`У клітинці кілька чисел (${r.name})`); } });
     if (r.conflict) { g.review = true; g.notes.push(`Один рядок прочитано по-різному на сусідніх знімках: ${r.name}`); } });
-  let ok = false;
+  let ok = false, mismatch = false;
   if (total && (total.plan != null || total.sales != null)) { ok = true;
-    if (total.plan != null && Math.abs(total.plan - sumP) > 5) { ok = false; warnings.push(`Сума «План, грн» (${sumP / 100}) не збігається з «Разом» (${total.plan / 100}) — можливо, прочитано не всі рядки`); }
-    if (total.sales != null && Math.abs(total.sales - sumS) > 5) { ok = false; warnings.push(`Сума «Продано аптекою» (${sumS / 100}) не збігається з «Разом» (${total.sales / 100}) — перевірте значення`); }
+    if (total.plan != null && Math.abs(total.plan - sumP) > 5) { ok = false; mismatch = true; warnings.push(`Сума «План, грн» (${sumP / 100}) не збігається з «Разом» (${total.plan / 100}) — можливо, прочитано не всі рядки`); }
+    if (total.sales != null && Math.abs(total.sales - sumS) > 5) { ok = false; mismatch = true; warnings.push(`Сума «Продано аптекою» (${sumS / 100}) не збігається з «Разом» (${total.sales / 100}) — перевірте значення`); }
   } else warnings.push('Рядок «Разом» не знайдено — звірити суму неможливо');
   if (ok) groups.forEach(g => { g.notes = g.notes.filter(n => !n.startsWith('Низька впевненість')); g.review = g.notes.length > 0; }); // суми зійшлися з «Разом»
   if (unknown.length) warnings.push(`Рядків без відомої макрогрупи: ${unknown.length} (їх не враховано): ` + unknown.slice(0, 5).map(r => r.name).join('; '));
-  return { groups, unknown, warnings, ok, total, stats: { pages: pages.length, rows: rows.length, dup, conflicts, found: groups.filter(g => g.n).length, skipped: unknown.length } };
+  return { groups, unknown, warnings, ok, mismatch, total, stats: { pages: pages.length, rows: rows.length, dup, conflicts, found: groups.filter(g => g.n).length, skipped: unknown.length, bySrc } };
 }
-module.exports = { GROUPS, norm, matchGroup, cleanNum, parsePage, combine, toLines, findHeader };
+module.exports = { GROUPS, norm, matchGroup, cleanNum, parsePage, combine, toLines, findHeader, rconf };
